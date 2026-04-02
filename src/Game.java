@@ -1,154 +1,165 @@
 import java.awt.Color;
 import java.awt.event.KeyEvent;
+import java.util.ArrayList;
+import java.util.List;
 
 import edu.princeton.cs.introcs.StdDraw;
 
 public class Game {
 
-	public static void main(String[] args) {
-		double lv = 0.005;
-		double uv = 0.01;
-		int b = 3;
-		double r = 0.025;
-		int s = 0;
-		int hs = 0;
-		double px = 0.5;
-		double py = 0.5;
-		double ps = 0.01;
-		double[] bx = new double[b];
-		double[] bY = new double[b];
-		double[] bxv = new double[b];
-		double[] bYv = new double[b];
-		
-		for(int i = 0; i < b; i++) {
-			bx[i] = Math.random();
-			bY[i] = Math.random();
-			bxv[i] = Math.random() * (uv - lv) + lv;
-			bYv[i] = Math.random() * (uv - lv) + lv;
-		}
-		
-		StdDraw.enableDoubleBuffering();
-		
-		long st = System.currentTimeMillis();
-		long dt = System.currentTimeMillis();
-		
-		while (true) {
-			
-			StdDraw.clear();
-			boolean c = false;
-			for(int i = 0; i < b; i++) {
-				
-			
-				bx[i] = bx[i] + bxv[i];
-				bY[i] = bY[i] + bYv[i];
-				if(bx[i] + r > 1 || bx[i] - r < 0) { 
-					bxv[i] = -bxv[i];
-				}
-				if(bY[i] + r > 1 || bY[i] - r < 0) { 
-					bYv[i] = -bYv[i];
-				}
-				for(int j = 0; j < b; j++) {
-					if(i != j) {
-						double d = Math.sqrt(Math.pow(bx[i] - bx[j], 2) + Math.pow(bY[i] - bY[j], 2));
-						if(d < 2 * r) {
-							bxv[i] = -bxv[i];
-							bYv[i] = -bYv[i];
-						}
-					}
-				}
-				
-				double d = Math.sqrt(Math.pow(bx[i] - px, 2) + Math.pow(bY[i] - py, 2));
-				if(d < 2 * r) {
-					c = true;
-				}
-			}
-			
-			if(c) {
-				b = 3;
-				for(int i = 0; i < b; i++) {
-					bx[i] = Math.random();
-					bY[i] = Math.random();
-					bxv[i] = Math.random() * (uv - lv) + lv;
-					bYv[i] = Math.random() * (uv - lv) + lv;
-					s = 0;
-					st = System.currentTimeMillis();
-					dt = System.currentTimeMillis();
-					px = 0.5;
-					py = 0.5;
-				}
-				
-				
-			}
-			
-			if(StdDraw.isKeyPressed(KeyEvent.VK_W)) {
-				py = py + ps;
-			}
-			if(StdDraw.isKeyPressed(KeyEvent.VK_S)) {
-				py = py - ps;
-			}
-			if(StdDraw.isKeyPressed(KeyEvent.VK_A)) {
-				px = px - ps;
-			}
-			if(StdDraw.isKeyPressed(KeyEvent.VK_D)) {
-				px = px + ps;
-			}
-			
-			if(px > 1) {
-				px = 1;
-			}
-			if(px < 0) {
-				px = 0;
-			}
-			if(py > 1) {
-				py = 1;
-			}
-			if(py < 0) {
-				py = 0;
-			}
-			
-			long now = System.currentTimeMillis();
-			if(now > st + 1000) {
-				s++;
-				if(s > hs) {
-					hs = s;
-				}
-				st = now;
-			}
-			
-			if(now > dt + 10000) {
-				b++;
-				double[] ballXnew = new double[b];
-				double[] ballYnew = new double[b];
-				double[] ballXVnew = new double[b];
-				double[] ballYVnew = new double[b];
-				for(int i = 0; i < b - 1; i++) {
-					ballXnew[i] = bx[i];
-					ballYnew[i] = bY[i];
-					ballXVnew[i] = bxv[i];
-					ballYVnew[i] = bYv[i];
-				}
-				ballXnew[b-1] = Math.random();
-				ballYnew[b-1] = Math.random();
-				ballXVnew[b-1] = Math.random() * (uv - lv) + lv;
-				ballYVnew[b-1] = Math.random() * (uv - lv) + lv;
-				bx = ballXnew;
-				bY = ballYnew;
-				bxv = ballXVnew;
-				bYv = ballYVnew;
-				dt = now;
-			}
-			StdDraw.setPenColor(Color.red);
-			for(int i = 0; i < b; i++) {
-				StdDraw.filledCircle(bx[i], bY[i], r);
-			}
-			
-			StdDraw.setPenColor(Color.black);
-			StdDraw.filledCircle(px, py, r);
-			StdDraw.text(0.5, 0.1, "Score: " + s + " High Score: " + hs);
-			
-			StdDraw.show();
-			StdDraw.pause(10);
-			
-		}
-	}
+    private static final double MIN_BALL_SPEED = 0.005;
+    private static final double MAX_BALL_SPEED = 0.01;
+    private static final int STARTING_BALL_COUNT = 3;
+    private static final double CIRCLE_RADIUS = 0.025;
+    private static final double PLAYER_SPEED = 0.01;
+    private static final double PLAYER_START_X = 0.5;
+    private static final double PLAYER_START_Y = 0.5;
+    private static final long SCORE_INTERVAL_MS = 1000;
+    private static final long BALL_SPAWN_INTERVAL_MS = 10000;
+    private static final int FRAME_DELAY_MS = 10;
+
+    private final List<Ball> balls;
+    private final Player player;
+
+    private int score;
+    private int highScore;
+    private long lastScoreTime;
+    private long lastBallSpawnTime;
+
+    public Game() {
+        balls = new ArrayList<>();
+        player = new Player(PLAYER_START_X, PLAYER_START_Y, CIRCLE_RADIUS, PLAYER_SPEED);
+        resetGame();
+    }
+
+    public static void main(String[] args) {
+        StdDraw.enableDoubleBuffering();
+        Game game = new Game();
+        game.run();
+    }
+
+    public void run() {
+        while (true) {
+            updateGame();
+            drawGame();
+            StdDraw.pause(FRAME_DELAY_MS);
+        }
+    }
+
+    private void updateGame() {
+        moveBalls();
+        handleBallCollisions();
+        handlePlayerMovement();
+        updateScore();
+        spawnBallWhenNeeded();
+
+        if (playerWasHit()) {
+            resetGame();
+        }
+    }
+
+    private void drawGame() {
+        StdDraw.clear();
+
+        StdDraw.setPenColor(Color.RED);
+        for (Ball ball : balls) {
+            ball.draw();
+        }
+
+        StdDraw.setPenColor(Color.BLACK);
+        player.draw();
+
+        StdDraw.text(0.5, 0.1, "Score: " + score + " High Score: " + highScore);
+        StdDraw.show();
+    }
+
+    private void moveBalls() {
+        for (Ball ball : balls) {
+            ball.move();
+            ball.bounceOffWalls();
+        }
+    }
+
+    private void handleBallCollisions() {
+        for (int i = 0; i < balls.size(); i++) {
+            for (int j = i + 1; j < balls.size(); j++) {
+                if (balls.get(i).isCollidingWith(balls.get(j))) {
+                    balls.get(i).reverseVelocity();
+                    balls.get(j).reverseVelocity();
+                }
+            }
+        }
+    }
+    private void handlePlayerMovement() {
+        if (StdDraw.isKeyPressed(KeyEvent.VK_W)) {
+            player.moveUp();
+        }
+        if (StdDraw.isKeyPressed(KeyEvent.VK_S)) {
+            player.moveDown();
+        }
+        if (StdDraw.isKeyPressed(KeyEvent.VK_A)) {
+            player.moveLeft();
+        }
+        if (StdDraw.isKeyPressed(KeyEvent.VK_D)) {
+            player.moveRight();
+        }
+
+        player.keepInsideBounds();
+    }
+
+    private boolean playerWasHit() {
+        for (Ball ball : balls) {
+            if (ball.isCollidingWith(player)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void updateScore() {
+        long now = System.currentTimeMillis();
+        if (now > lastScoreTime + SCORE_INTERVAL_MS) {
+            score++;
+            if (score > highScore) {
+                highScore = score;
+            }
+            lastScoreTime = now;
+        }
+    }
+
+    private void spawnBallWhenNeeded() {
+        long now = System.currentTimeMillis();
+        if (now > lastBallSpawnTime + BALL_SPAWN_INTERVAL_MS) {
+            balls.add(createRandomBall());
+            lastBallSpawnTime = now;
+        }
+    }
+
+    private void resetGame() {
+        balls.clear();
+        for (int i = 0; i < STARTING_BALL_COUNT; i++) {
+            balls.add(createRandomBall());
+        }
+
+        score = 0;
+        player.resetPosition(PLAYER_START_X, PLAYER_START_Y);
+        lastScoreTime = System.currentTimeMillis();
+        lastBallSpawnTime = System.currentTimeMillis();
+    }
+
+    private Ball createRandomBall() {
+        double x = Math.random();
+        double y = Math.random();
+        double xVelocity = randomSpeed();
+        double yVelocity = randomSpeed();
+        return new Ball(x, y, xVelocity, yVelocity, CIRCLE_RADIUS);
+    }
+
+    private double randomSpeed() {
+        return Math.random() * (MAX_BALL_SPEED-MIN_BALL_SPEED) + MIN_BALL_SPEED;
+    }
 }
+
+
+
+
